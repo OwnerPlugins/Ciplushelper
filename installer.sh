@@ -71,7 +71,7 @@ if ! command -v wget >/dev/null 2>&1; then
     esac
 fi
 
-if python --version 2>&1 | grep -q '^Python 3\.'; then
+if (python --version || python3 --version) 2>&1 | grep -q '^Python 3\.'; then
     echo "Python3 image detected"
     PYTHON="PY3"
 else
@@ -128,7 +128,7 @@ mkdir -p "$PLUGINPATH"
 # NB: take the single top-level directory of the archive (e.g. Ciplushelper-main).
 # The old "find -name Ciplushelper*" matched $TMPPATH itself (Ciplushelper-install),
 # so usr/ and CONTROL/ were never found.
-EXTRACTED_DIR=$(find "$TMPPATH" -mindepth 1 -maxdepth 1 -type d | head -1)
+EXTRACTED_DIR=$(find "$TMPPATH" -mindepth 1 -maxdepth 1 -type d | head -n 1)
 
 if [ -z "$EXTRACTED_DIR" ] || [ ! -d "$EXTRACTED_DIR" ]; then
     echo "Could not find extracted plugin directory!"
@@ -140,8 +140,8 @@ echo "Found extracted directory: $EXTRACTED_DIR"
 
 # Copy the plugin folder straight into $PLUGINPATH (works for /usr/lib and /usr/lib64 images).
 # NB: "cp -r usr/* /" would put the files in /lib/..., not /usr/lib/...
-PLUGIN_SRC=$(find "$EXTRACTED_DIR" -type f -path "*Extensions/Ciplushelper/plugin.py" -exec dirname {} \; | head -1)
-[ -z "$PLUGIN_SRC" ] && PLUGIN_SRC=$(find "$EXTRACTED_DIR" -type f -name plugin.py -exec dirname {} \; | head -1)
+PLUGIN_SRC=$(find "$EXTRACTED_DIR" -type f -path "*Extensions/Ciplushelper/plugin.py" -exec dirname {} \; | head -n 1)
+[ -z "$PLUGIN_SRC" ] && PLUGIN_SRC=$(find "$EXTRACTED_DIR" -type f -name plugin.py -exec dirname {} \; | head -n 1)
 if [ -n "$PLUGIN_SRC" ] && [ -d "$PLUGIN_SRC" ]; then
     echo "Found plugin source: $PLUGIN_SRC"
     cp -r "$PLUGIN_SRC"/* "$PLUGINPATH/" || { echo "ERROR: copy failed"; cleanup; exit 1; }
@@ -149,7 +149,7 @@ if [ -n "$PLUGIN_SRC" ] && [ -d "$PLUGIN_SRC" ]; then
 else
     echo "ERROR: Could not find plugin files!"
     echo "Available directories:"
-    find "$EXTRACTED_DIR" -type d | head -20
+    find "$EXTRACTED_DIR" -type d | head -n 20
     cleanup
     exit 1
 fi
@@ -160,7 +160,7 @@ POSTINST=""
 for f in "$PLUGINPATH/postinst" "$EXTRACTED_DIR/CONTROL/postinst" "$EXTRACTED_DIR/control/postinst"; do
     [ -f "$f" ] && { POSTINST="$f"; break; }
 done
-[ -z "$POSTINST" ] && POSTINST=$(find "$EXTRACTED_DIR" -type f -name postinst | head -1)
+[ -z "$POSTINST" ] && POSTINST=$(find "$EXTRACTED_DIR" -type f -name postinst | head -n 1)
 [ -n "$POSTINST" ] && sed -i 's/\r$//' "$POSTINST" 2>/dev/null
 
 # Ensure all binaries are executable
@@ -188,9 +188,9 @@ rm -f /tmp/epgcache*
 
 sync
 
-# Detection info - use head -1 for BusyBox compatibility
+# Detection info - use head -n 1 for BusyBox compatibility
 if [ -f /etc/hostname ]; then
-    box_type=$(head -1 /etc/hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || echo "Unknown")
+    box_type=$(head -n 1 /etc/hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || echo "Unknown")
 else
     box_type="Unknown"
 fi
